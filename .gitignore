@@ -21,8 +21,9 @@ dist-ssr
 *.ntvs*
 *.njsproj
 *.sln
-<<<<<<< HEAD
 *.sw?
-=======
+
+.gemini
+.agents
 *.sw?
->>>>>>> b3ae744 (8th commit)
+
