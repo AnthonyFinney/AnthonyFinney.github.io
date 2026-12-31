@@ -10,8 +10,6 @@
 
 ## Rules
 
-- Use GSAP (`useGSAP` from `@gsap/react`) for all UI, typography, and page/state transitions. Do NOT use `framer-motion` or `motion`.
-- Keep the 3D scene performant: memoize geometries/materials, dispose resources cleanly, cap `dpr` (e.g., `[1, 2]`), and respect `prefers-reduced-motion`.
+- Use GSAP (`useGSAP` from `@gsap/react`) for all UI, typography, and page/state transitions.
 - Do not introduce Next.js APIs (`next/image`, `next/link`, App Router conventions).
-- Keep the visual direction minimal: dark canvas, single focal 3D prism, clean typographic framing, and uncluttered layouts.
 - Verify changes with `npm run build` (`tsc -b && vite build`) and `npm run lint`.
