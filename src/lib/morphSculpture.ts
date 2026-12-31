@@ -267,13 +267,16 @@ export function buildMorphIntroSvgPath(
     return paths.join("");
 }
 
+export const SCULPT_TRAIL_COUNT = 6;
+
 /**
  * Shared GLSL math: Ashima 3D Simplex noise + 4 complex parametric sculpture forms
- * + smooth non-repeating morph blending + spectral palette blending.
+ * + smooth non-repeating morph blending + 3D surface sculpting & liquid wake.
  */
 const GLSL_SHARED_MATH = /* glsl */ `
 const float PI = 3.14159265359;
 const float TAU = 6.28318530718;
+const int TRAIL_COUNT = ${SCULPT_TRAIL_COUNT};
 
 // Ashima 3D Simplex Noise
 vec4 permute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
@@ -443,7 +446,21 @@ vec3 shapeFerrofluidNautilus(vec3 d, float t) {
 }
 
 // Master morph evaluator: smoothly transitions through all 4 distinct sculptural archetypes
-vec3 evalMorphSculpture(vec3 dir, float time, float morphCycle, vec2 pointer, float pulse, out float outHeight) {
+// plus 3D raycast magnetic surface pull, fading liquid wake trail, and click indent/shockwave
+vec3 evalMorphSculpture(
+    vec3 dir,
+    float time,
+    float morphCycle,
+    vec2 pointer,
+    float pulse,
+    vec3 touchPoint,
+    float touchStrength,
+    vec3 clickOrigin,
+    float clickAge,
+    vec4 trail[TRAIL_COUNT],
+    out float outHeight,
+    out float outTouchEnergy
+) {
     // 4 phases over cycle [0, 4)
     float phase = mod(morphCycle, 4.0);
     float idx = floor(phase);
@@ -474,14 +491,61 @@ vec3 evalMorphSculpture(vec3 dir, float time, float morphCycle, vec2 pointer, fl
     float micro = snoise(dir * 2.7 + vec3(time * 0.24, -time * 0.19, time * 0.16)) * 0.065;
     p += dir * micro;
 
-    // Gentle pointer-reactive harmonic wave & click ripple pulse
+    // Subtle ambient pointer wave when cursor moves near the sculpture
     vec3 pointerDir = normalize(vec3(pointer.x * 0.9, -pointer.y * 0.9, 1.0));
     float pAlign = dot(dir, pointerDir);
-    float pointerWave = sin(pAlign * 6.0 - time * 2.2) * 0.032 * length(pointer);
-    float rippleWave = sin(pAlign * 10.0 - time * 6.5) * 0.075 * pulse * exp(-abs(1.0 - pAlign) * 1.4);
-    p += dir * (pointerWave + rippleWave);
+    float pointerWave = sin(pAlign * 6.0 - time * 2.2) * 0.024 * length(pointer);
+    p += dir * pointerWave;
+
+    float touchEnergy = 0.0;
+
+    // 1. Live 3D magnetic surface pull + capillary liquid tension ring under the cursor
+    if (touchStrength > 0.002) {
+        float tAlign = dot(dir, touchPoint);
+        float td = max(0.0, 1.0 - tAlign);
+        float peak = exp(-td * 22.0);
+        float ring = exp(-td * 9.5) * cos(sqrt(td) * 24.0 - time * 5.2);
+
+        // Radial ferrofluid crest + subtle tangential lean toward the cursor
+        vec3 tangentPull = touchPoint - dir * tAlign;
+        p += dir * (touchStrength * (0.26 * peak + 0.032 * ring));
+        p += tangentPull * (touchStrength * 0.095 * peak);
+
+        touchEnergy += touchStrength * (peak * 0.95 + max(0.0, ring) * 0.25);
+    }
+
+    // 2. Fading mercury-like wake trail deposited as the cursor sweeps across the surface
+    float wakeDisp = 0.0;
+    for (int i = 0; i < TRAIL_COUNT; i++) {
+        float tw = trail[i].w;
+        if (tw > 0.004) {
+            float wd = max(0.0, 1.0 - dot(dir, trail[i].xyz));
+            float blob = exp(-wd * 26.0);
+            float ripple = exp(-wd * 13.0) * sin(sqrt(wd) * 26.0 - time * 6.0) * 0.28;
+            wakeDisp += tw * (blob * 0.13 + ripple * 0.08);
+            touchEnergy += tw * blob * 0.55;
+        }
+    }
+    p += dir * wakeDisp;
+
+    // 3. Tactile click indent + expanding 3D spherical shockwave from exact hit point
+    if (pulse > 0.002) {
+        float cd = max(0.0, 1.0 - dot(dir, clickOrigin));
+        float arc = sqrt(cd * 2.0);
+
+        // Quick physical indent at the click point that rebounds into an outward wave
+        float indent = -0.24 * exp(-cd * 26.0) * exp(-clickAge * 6.5) * pulse;
+
+        float waveFront = clickAge * 2.65;
+        float waveBand = exp(-pow((arc - waveFront) * 4.4, 2.0));
+        float shockwave = sin((arc - waveFront) * 18.0) * waveBand * pulse * 0.115;
+
+        p += dir * (indent + shockwave);
+        touchEnergy += (abs(shockwave) * 5.0 + exp(-cd * 22.0) * exp(-clickAge * 5.0) * pulse * 0.75);
+    }
 
     outHeight = length(p);
+    outTouchEnergy = clamp(touchEnergy, 0.0, 1.4);
     return p;
 }
 `;
@@ -550,19 +614,30 @@ uniform float uTime;
 uniform float uMorphTime;
 uniform vec2 uPointer;
 uniform float uPulse;
+uniform vec3 uTouchPoint;
+uniform float uTouchStrength;
+uniform vec3 uClickOrigin;
+uniform float uClickAge;
+uniform vec4 uTrail[${SCULPT_TRAIL_COUNT}];
 
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocalDir;
 varying float vHeight;
 varying float vCurvature;
+varying float vTouchEnergy;
 
 ${GLSL_SHARED_MATH}
 
 void main() {
     vec3 dir = normalize(position);
     float h0 = 1.0;
-    vec3 displaced = evalMorphSculpture(dir, uTime, uMorphTime, uPointer, uPulse, h0);
+    float touchE = 0.0;
+    vec3 displaced = evalMorphSculpture(
+        dir, uTime, uMorphTime, uPointer, uPulse,
+        uTouchPoint, uTouchStrength, uClickOrigin, uClickAge, uTrail,
+        h0, touchE
+    );
 
     // Orthonormal tangent basis on the unit sphere for exact finite-difference normals
     vec3 upRef = abs(dir.y) < 0.985 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
@@ -572,8 +647,17 @@ void main() {
     float eps = 0.0065;
     float hT = 1.0;
     float hB = 1.0;
-    vec3 pT = evalMorphSculpture(normalize(dir + tangent * eps), uTime, uMorphTime, uPointer, uPulse, hT);
-    vec3 pB = evalMorphSculpture(normalize(dir + bitangent * eps), uTime, uMorphTime, uPointer, uPulse, hB);
+    float unusedE = 0.0;
+    vec3 pT = evalMorphSculpture(
+        normalize(dir + tangent * eps), uTime, uMorphTime, uPointer, uPulse,
+        uTouchPoint, uTouchStrength, uClickOrigin, uClickAge, uTrail,
+        hT, unusedE
+    );
+    vec3 pB = evalMorphSculpture(
+        normalize(dir + bitangent * eps), uTime, uMorphTime, uPointer, uPulse,
+        uTouchPoint, uTouchStrength, uClickOrigin, uClickAge, uTrail,
+        hB, unusedE
+    );
 
     vec3 dT = pT - displaced;
     vec3 dB = pB - displaced;
@@ -589,6 +673,7 @@ void main() {
     vLocalDir = dir;
     vHeight = h0;
     vCurvature = curvature;
+    vTouchEnergy = touchE;
 
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }
@@ -604,6 +689,7 @@ varying vec3 vWorldNormal;
 varying vec3 vLocalDir;
 varying float vHeight;
 varying float vCurvature;
+varying float vTouchEnergy;
 
 ${GLSL_SPECTRAL_PALETTES}
 
@@ -630,10 +716,10 @@ void main() {
         vLocalDir.y * 0.18 +
         uTime * 0.048;
 
-    // Primary blended surface pigment + thin-film interference shift at grazing angles
+    // Primary blended surface pigment + thin-film interference shift at grazing angles & touch hotspots
     vec3 baseCol = sampleShiftingSpectrum(colorPhase, uColorTime);
     vec3 thinFilmCol = sampleShiftingSpectrum(
-        colorPhase + 0.32 + (1.0 - ndotv) * 0.58 + vCurvature * 0.14,
+        colorPhase + 0.32 + (1.0 - ndotv) * 0.58 + vCurvature * 0.14 + vTouchEnergy * 0.34,
         uColorTime + 0.65
     );
     vec3 coreGlowCol = sampleShiftingSpectrum(
@@ -703,8 +789,9 @@ void main() {
     lit += envIridescence * (0.25 + 0.75 * softFresnel);
     lit += thinFilmCol * ridgeMask * (0.14 + 0.24 * softFresnel);
 
-    // Mesmerizing dichroic Fresnel rim aura + subtle interactive click pulse glow
+    // Mesmerizing dichroic Fresnel rim aura + localized tactile touch energy luminescence
     lit += thinFilmCol * fresnel * (1.55 + uPulse * 0.65);
+    lit += mix(thinFilmCol, vec3(1.0, 0.96, 1.05), 0.25) * vTouchEnergy * (0.32 + 0.62 * softFresnel);
 
     gl_FragColor = vec4(lit, 1.0);
     #include <tonemapping_fragment>
@@ -719,16 +806,23 @@ uniform float uTime;
 uniform float uMorphTime;
 uniform vec2 uPointer;
 uniform float uPulse;
+uniform vec3 uTouchPoint;
+uniform float uTouchStrength;
+uniform vec3 uClickOrigin;
+uniform float uClickAge;
+uniform vec4 uTrail[${SCULPT_TRAIL_COUNT}];
 
 varying float vPhase;
 varying float vFresnel;
 varying float vHeight;
+varying float vTouchEnergy;
 
 ${GLSL_SHARED_MATH}
 
 void main() {
     vec3 dir = normalize(position);
     float h = 1.0;
+    float touchE = 0.0;
     // Slight phase lag behind core sculpture creates ethereal trailing energy contours
     vec3 displaced = evalMorphSculpture(
         dir,
@@ -736,7 +830,13 @@ void main() {
         uMorphTime - 0.055,
         uPointer,
         uPulse,
-        h
+        uTouchPoint,
+        uTouchStrength * 0.85,
+        uClickOrigin,
+        uClickAge,
+        uTrail,
+        h,
+        touchE
     );
 
     // Float gently outside the sculpted core
@@ -749,6 +849,7 @@ void main() {
     vPhase = aPhase;
     vFresnel = pow(1.0 - abs(dot(worldNormal, viewDir)), 1.55);
     vHeight = h;
+    vTouchEnergy = touchE;
 
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }
@@ -762,18 +863,19 @@ uniform float uPulse;
 varying float vPhase;
 varying float vFresnel;
 varying float vHeight;
+varying float vTouchEnergy;
 
 ${GLSL_SPECTRAL_PALETTES}
 
 void main() {
     float wave = 0.5 + 0.5 * sin(vPhase * 12.56637 + vHeight * 4.5 - uTime * 1.15);
     vec3 col = sampleShiftingSpectrum(
-        vPhase * 0.75 + vHeight * 0.35 + uTime * 0.07,
+        vPhase * 0.75 + vHeight * 0.35 + uTime * 0.07 + vTouchEnergy * 0.25,
         uColorTime + 0.55
     );
 
-    // Shimmering translucent fiber-optic filaments strongest along silhouette curves
-    float alpha = (0.06 + vFresnel * 0.24) * (0.45 + 0.55 * wave) + uPulse * 0.08;
+    // Shimmering translucent fiber-optic filaments strongest along silhouette curves & touch points
+    float alpha = (0.06 + vFresnel * 0.24) * (0.45 + 0.55 * wave) + uPulse * 0.08 + vTouchEnergy * 0.16;
     gl_FragColor = vec4(col * 1.45, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

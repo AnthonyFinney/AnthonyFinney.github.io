@@ -44,8 +44,11 @@ export default function GitHubPage() {
     const [loading, setLoading] = useState<boolean>(!initialCache);
     const [activeDay, setActiveDay] = useState<ContributionDay | null>(null);
     const [retryToken, setRetryToken] = useState(0);
+    const [avatarError, setAvatarError] = useState(false);
+    const [loadedAvatarSrc, setLoadedAvatarSrc] = useState<string | null>(null);
 
     const pageRef = useRef<HTMLElement>(null);
+    const avatarRef = useRef<HTMLImageElement>(null);
     const reposRef = useRef<HTMLSpanElement>(null);
     const followersRef = useRef<HTMLSpanElement>(null);
     const followingRef = useRef<HTMLSpanElement>(null);
@@ -58,6 +61,7 @@ export default function GitHubPage() {
         async (bypassCache: boolean, signal?: AbortSignal) => {
             if (bypassCache) {
                 setLoading(true);
+                setAvatarError(false);
             }
             try {
                 const payload = await fetchGitHubStatus(username, {
@@ -151,7 +155,46 @@ export default function GitHubPage() {
     const displayName = user?.name || SITE_IDENTITY.fullName;
     const displayLogin = user?.login || username;
     const profileHref = user?.html_url || SITE_IDENTITY.githubUrl;
-    const avatarSrc = user?.avatar_url || SITE_IDENTITY.fallbackAvatarUrl;
+    const avatarSrc =
+        user?.avatar_url && !avatarError
+            ? user.avatar_url
+            : !loading
+              ? SITE_IDENTITY.fallbackAvatarUrl
+              : null;
+    const isAvatarReady = Boolean(avatarSrc && loadedAvatarSrc === avatarSrc);
+
+    useEffect(() => {
+        const img = avatarRef.current;
+        if (avatarSrc && img && img.complete && img.naturalWidth > 0) {
+            setLoadedAvatarSrc(avatarSrc);
+        }
+    }, [avatarSrc]);
+
+    // Smooth GSAP reveal once the resolved avatar image finishes loading
+    useGSAP(
+        () => {
+            const img = avatarRef.current;
+            if (!img) return;
+            if (!isAvatarReady) {
+                gsap.set(img, { opacity: 0 });
+                return;
+            }
+            const reduced =
+                typeof window !== "undefined" &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (reduced) {
+                gsap.set(img, { opacity: 1 });
+                return;
+            }
+            gsap.to(img, {
+                opacity: 1,
+                duration: 0.35,
+                ease: "power2.out",
+                overwrite: "auto",
+            });
+        },
+        { scope: pageRef, dependencies: [isAvatarReady, avatarSrc] }
+    );
 
     const statusCaption = activeDay
         ? formatActiveDayCaption(activeDay)
@@ -186,13 +229,35 @@ export default function GitHubPage() {
                     className="flex flex-col items-center justify-between gap-8 border-t border-b border-black/10 py-7 md:flex-row md:gap-6 will-change-transform"
                 >
                     <div className="flex flex-col items-center gap-4 text-center md:flex-row md:text-left">
-                        <img
-                            src={avatarSrc}
-                            alt={displayName}
-                            width={56}
-                            height={56}
-                            className="h-14 w-14 rounded-full object-cover grayscale ring-1 ring-black/10 transition-[filter] duration-500 ease-out hover:grayscale-0"
-                        />
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-[#f2f2f2] ring-1 ring-black/10">
+                            {!isAvatarReady && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute inset-0 block animate-pulse rounded-full bg-[#f2f2f2]"
+                                />
+                            )}
+                            {avatarSrc && (
+                                <img
+                                    ref={avatarRef}
+                                    src={avatarSrc}
+                                    alt={displayName}
+                                    width={56}
+                                    height={56}
+                                    onLoad={() => setLoadedAvatarSrc(avatarSrc)}
+                                    onError={() => {
+                                        if (
+                                            avatarSrc !==
+                                            SITE_IDENTITY.fallbackAvatarUrl
+                                        ) {
+                                            setAvatarError(true);
+                                        } else {
+                                            setLoadedAvatarSrc(avatarSrc);
+                                        }
+                                    }}
+                                    className="h-full w-full object-cover opacity-0 grayscale transition-[filter] duration-500 ease-out hover:grayscale-0"
+                                />
+                            )}
+                        </div>
                         <div className="flex flex-col items-center gap-1.5 md:items-start">
                             <span className="type-body font-medium text-black">
                                 {displayName}
