@@ -95,7 +95,7 @@ export default function SiteChrome() {
         );
     }
 
-    // Light routes (/works, /about, /contact): black text on pure white paper
+    // Light routes (/works, /github, /about, /contact): black text on pure white paper
     // Mobile: top bar; Desktop: vertically centered left/right gutter chrome
     return (
         <div

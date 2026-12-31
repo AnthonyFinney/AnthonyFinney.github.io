@@ -23,6 +23,9 @@ export const SITE_IDENTITY = {
     brandCopyright: "© Soshie Finney",
     email: "anthonyrockfinnie0@gmail.com",
     location: "Dhaka, Bangladesh",
+    githubUsername: "AnthonyFinney",
+    githubUrl: "https://github.com/AnthonyFinney",
+    fallbackAvatarUrl: "/assets/profile_pic_2.png",
     cvUrl: "/assets/Soshie_Finney_Full_Stack_Developer_CV.pdf",
     socials: [
         {

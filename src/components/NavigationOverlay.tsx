@@ -11,6 +11,7 @@ gsap.registerPlugin(useGSAP);
 const NAV_ITEMS = [
     { label: "Home", to: "/" },
     { label: "Works", to: "/works" },
+    { label: "GitHub", to: "/github" },
     { label: "About", to: "/about" },
     { label: "Contact", to: "/contact" },
 ] as const;
