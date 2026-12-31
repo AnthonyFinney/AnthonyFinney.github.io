@@ -32,7 +32,7 @@ export default function SiteChrome() {
 
     const slotInteractive = isVisible ? "pointer-events-auto" : "pointer-events-none";
 
-    // Home route chrome: white text over pure black Tesseract scene
+    // Home route chrome: white text over pure black morphing 3D sculpture scene
     if (isHome) {
         return (
             <div

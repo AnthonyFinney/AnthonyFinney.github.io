@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import TesseractScene from "@/components/TesseractScene";
+import MorphSculptureScene from "@/components/MorphSculptureScene";
 import { useShell } from "@/context/useShell";
 import { SITE_IDENTITY } from "@/data/portfolio";
 
@@ -12,7 +12,7 @@ export default function HomePage() {
 
     return (
         <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
-            <TesseractScene
+            <MorphSculptureScene
                 playIntro={!introPlayed}
                 onIntroComplete={markIntroComplete}
             />
