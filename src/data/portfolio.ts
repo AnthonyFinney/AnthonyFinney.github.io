@@ -25,7 +25,7 @@ export const SITE_IDENTITY = {
     location: "Dhaka, Bangladesh",
     githubUsername: "AnthonyFinney",
     githubUrl: "https://github.com/AnthonyFinney",
-    fallbackAvatarUrl: "/assets/profile_pic_2.png",
+    fallbackAvatarUrl: "/assets/profile_pic_2.webp",
     cvUrl: "/assets/Soshie_Finney_Full_Stack_Developer_CV.pdf",
     socials: [
         {
@@ -58,7 +58,7 @@ export const PROJECTS: ProjectItem[] = [
         summary: "A kinetic GSAP landing page.",
         description:
             "Velvet Pour is a responsive, scroll-choreographed landing page engineered with GSAP and React. Built around disciplined animation timing, timeline sequencing, and clean component architecture, it pairs tactile editorial typography with fluid motion across desktop and mobile viewports.",
-        imageSrc: "/assets/Animated Web Landing Page (GSAP & React).png",
+        imageSrc: "/assets/Animated Web Landing Page (GSAP & React).webp",
         imageAlt: "Velvet Pour GSAP and React landing page preview",
         aspectRatio: 1.72,
         objectPosition: "50% 42%",
@@ -76,7 +76,7 @@ export const PROJECTS: ProjectItem[] = [
         summary: "A luxury fragrance storefront.",
         description:
             "Kanza Royal is a full-stack e-commerce platform for luxury perfumery built with Next.js, TypeScript, MongoDB, and Zod. Designed around restrained editorial presentation, it supports dynamic product filtering, authentication, cart orchestration, role-based access, and SEO-first routing.",
-        imageSrc: "/assets/Perfume E-commerce Site.png",
+        imageSrc: "/assets/Perfume E-commerce Site.webp",
         imageAlt: "Kanza Royal luxury perfume e-commerce site preview",
         aspectRatio: 1.72,
         objectPosition: "50% 48%",
@@ -94,7 +94,7 @@ export const PROJECTS: ProjectItem[] = [
         summary: "A symbolic computer algebra system.",
         description:
             "CAS Cal is a web-based Computer Algebra System engineered in TypeScript and React for students and technical workflows. It unifies symbolic manipulation, equation solving, matrix operations, interactive graphing, and Fourier visualization inside a distraction-free workspace.",
-        imageSrc: "/assets/Cal.png",
+        imageSrc: "/assets/Cal.webp",
         imageAlt: "CAS Cal computer algebra system interface preview",
         aspectRatio: 1.72,
         objectPosition: "50% 48%",
@@ -112,7 +112,7 @@ export const PROJECTS: ProjectItem[] = [
         summary: "An analytics admin workspace.",
         description:
             "Moonboard is an open-source administrative dashboard built with Next.js 15, TypeScript, and modular UI primitives. Crafted for scalable web applications, it pairs high-contrast data visualization with accessible navigation, authentication flows, and role management.",
-        imageSrc: "/assets/Board.png",
+        imageSrc: "/assets/Board.webp",
         imageAlt: "Moonboard admin analytics dashboard preview",
         aspectRatio: 1.72,
         objectPosition: "50% 35%",
@@ -131,7 +131,7 @@ export const PROJECTS: ProjectItem[] = [
         summary: "An AI visual prompt generator.",
         description:
             "Attar Prompt Studio is a structured prompt authoring tool tailored for luxury perfume and attar imagery. Built with Next.js and TypeScript, it lets creative teams configure bottle geometry, camera framing, studio lighting, and atmosphere into repeatable, exportable prompts.",
-        imageSrc: "/assets/Perfume & Attar Image Prompt Generator.png",
+        imageSrc: "/assets/Perfume & Attar Image Prompt Generator.webp",
         imageAlt: "Perfume and Attar AI image prompt generator preview",
         aspectRatio: 1.72,
         objectPosition: "42% 38%",
